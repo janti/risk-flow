@@ -1,14 +1,145 @@
+<div align="center">
+
 # RiskFlow
 
-Multi-tenant enterprise risk management SaaS. Identity does not imply tenant access. The product name is **RiskFlow**; the repository and local folder are **`risk-flow`**.
+**Risk management your whole organization will actually use.**
 
-This is a pnpm / Turborepo modular monolith. Sprints 01–12 deliver a pilot-ready MVP: authentication, tenant-isolated risk register, assessments, treatments, actions, dashboards, dynamic forms, modules, attachments, notifications, exports, audit, accessibility, and operational runbooks.
+Identify, assess, treat and report risks in one tenant-isolated workspace, from the shop floor to the boardroom.
 
-RiskFlow does **not** claim ISO 27001, ISO 45001, ISO 31000, or any other compliance certification.
+![Node.js 22+](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-App%20Router-000000?logo=next.js&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20%C2%B7%20RLS-4169E1?logo=postgresql&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Languages](https://img.shields.io/badge/UI-FI%20%C2%B7%20SV%20%C2%B7%20EN-0B5E6B)
+
+[Features](#why-riskflow) · [Screenshots](#a-closer-look) · [Quick start](#local-setup) · [Architecture](#architecture) · [Security](#security-model) · [Docs](#documentation)
+
+<br />
+
+<img src="docs/screenshots/dashboard.png" alt="RiskFlow administrator overview with KPI cards and a 5×5 residual risk matrix" width="900" />
+
+</div>
+
+---
+
+## Why RiskFlow
+
+Spreadsheets and email threads do not scale when safety, cyber, compliance and finance risks all need an owner, a score and a follow-up. RiskFlow gives every team the same simple flow (**identify → assess → treat → follow up → report**) while keeping each organization's data strictly separate.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🎯 See what matters
+
+Role-scoped KPIs, an interactive 5×5 heatmap and overdue actions on the first screen. Click any cell, bar or category to drill straight into the filtered register.
+
+</td>
+<td width="33%" valign="top">
+
+### 🛡️ Isolated by design
+
+Every tenant lives behind PostgreSQL row-level security, verified membership and default-deny permissions. Identity alone never grants access to anyone's data.
+
+</td>
+<td width="33%" valign="top">
+
+### 🧭 Built-in guidance
+
+Category packs for OHS, cyber, compliance and finance point assessors to ISO 31000, ISO 45001, ISO/IEC 27001, NIST CSF 2.0 and Finnish OSH sources, right where the decision is made.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ✅ From risk to done
+
+Treatment strategies, assigned actions, approvals with separation of duties and automatic overdue reminders keep risks moving instead of sitting in a list.
+
+</td>
+<td valign="top">
+
+### 🧩 Fits your organization
+
+Custom form fields with immutable published versions, org-unit scoping, roles, and platform-granted modules such as incidents and vendor risk.
+
+</td>
+<td valign="top">
+
+### 📜 Audit-ready
+
+Append-only audit log, optimistic concurrency, CSV / PDF exports and tenant export tooling. Every change has a who, a what and a when.
+
+</td>
+</tr>
+</table>
+
+## A closer look
+
+### Risk register
+
+Search, filter and page through the whole register. Inherent and residual ratings are visible at a glance.
+
+<img src="docs/screenshots/risk-register.png" alt="Risk register filtered to the Cyber category, with inherent and residual rating badges" width="900" />
+
+### Assessment and treatment
+
+Versioned likelihood × impact scoring with a recorded rationale, plus standards guidance next to the form.
+
+<img src="docs/screenshots/risk-assessment.png" alt="Risk detail page with residual and inherent assessments and standards guidance" width="900" />
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Modules
+
+Tenant admins switch on the modules the platform has granted them. Dependencies are enforced, and disabling keeps the data.
+
+<img src="docs/screenshots/modules.png" alt="Modules settings page with entitlements and enable / disable controls" />
+
+</td>
+<td width="50%" valign="top">
+
+### Audit log
+
+An immutable, paginated record of every create, update, archive and assessment.
+
+<img src="docs/screenshots/audit-log.png" alt="Immutable audit log with timestamped risk events" />
+
+</td>
+</tr>
+</table>
+
+### Light or dark, in Finnish, Swedish or English
+
+<img src="docs/screenshots/dashboard-dark.png" alt="RiskFlow dashboard in dark mode" width="900" />
+
+---
+
+## At a glance
+
+| Area | What you get |
+|---|---|
+| Tenancy | Slug-based tenants (`/t/acme`, `/t/globex`). Membership is checked on every request. |
+| Register | CRUD, optimistic concurrency, org-unit scoping, archive, custom form fields |
+| Assessment | Versioned 3×3 / 5×5 scoring, inherent and residual scores, authorised heatmap |
+| Treatment | Strategies `avoid \| reduce \| share \| accept`, actions, approvals, separation of duties |
+| Analytics | Role-scoped KPIs, heatmap, categories, trends, overdue actions, CSV / PDF export |
+| Forms | Tenant form definitions, immutable published versions, AST conditions (not eval) |
+| Modules | Platform entitlements; tenant admins cannot grant themselves modules |
+| Files | Private object storage, server-generated tenant-prefixed keys, expiring signed URLs |
+| Guidance | Category packs (OHS, cyber, compliance, finance) mapped to ISO 31000 / 45001 / 27001, NIST CSF 2.0, Finnish OSH sources. Guidance, not a control library. |
+
+The product UI is localized (Finnish, Swedish, English). Source identifiers, API paths, schema fields, README files, and `docs/` are English.
+
+> [!NOTE]
+> RiskFlow is a pilot-ready MVP (Sprints 01–12). It does **not** claim ISO 27001, ISO 45001, ISO 31000, or any other compliance certification. Standards references are guidance only.
 
 ## Contents
 
-- [What it is](#what-it-is)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Security model](#security-model)
@@ -23,25 +154,9 @@ RiskFlow does **not** claim ISO 27001, ISO 45001, ISO 31000, or any other compli
 - [Documentation](#documentation)
 - [Out of MVP scope](#out-of-mvp-scope)
 
-## What it is
-
-RiskFlow is a tenant-isolated application for recording, assessing, treating, and reporting operational, occupational-safety, information-security, and similar risks.
-
-| Area | What you get |
-|---|---|
-| Tenancy | Slug-based tenants (`/t/acme`, `/t/globex`). Membership is checked on every request. |
-| Register | CRUD, optimistic concurrency, org-unit scoping, archive, custom form fields |
-| Assessment | Versioned 3×3 / 5×5 scoring, inherent and residual scores, authorised heatmap |
-| Treatment | Strategies `avoid \| reduce \| share \| accept`, actions, approvals, separation of duties |
-| Analytics | Role-scoped KPIs, heatmap, categories, trends, overdue actions, CSV / PDF export |
-| Forms | Tenant form definitions, immutable published versions, AST conditions (not eval) |
-| Modules | Platform entitlements; tenant admins cannot grant themselves modules |
-| Files | Private object storage, server-generated tenant-prefixed keys, expiring signed URLs |
-| Guidance | Category packs (OHS, cyber, compliance, finance) mapped to ISO 31000 / 45001 / 27001, NIST CSF 2.0, Finnish OSH sources — guidance, not a control library |
-
-The product UI is localized (Finnish, Swedish, English). Source identifiers, API paths, schema fields, README files, and `docs/` are English.
-
 ## Tech stack
+
+RiskFlow is a pnpm / Turborepo modular monolith. Sprints 01–12 deliver a pilot-ready MVP: authentication, tenant-isolated risk register, assessments, treatments, actions, dashboards, dynamic forms, modules, attachments, notifications, exports, audit, accessibility, and operational runbooks.
 
 | Layer | Choice |
 |---|---|
@@ -207,7 +322,7 @@ RLS negatives live in `packages/database/src/tenant-isolation.test.ts`. Auth / I
 
 ## What goes to GitHub
 
-This tree does not yet have git history. First publish: `git init`, add a remote, ordinary `git push` (never `--force` to `main` / `master`).
+Publish with an ordinary `git push` (never `--force` to `main` / `master`).
 
 **Commit:**
 
@@ -217,7 +332,7 @@ This tree does not yet have git history. First publish: `git init`, add a remote
 - `.env.example` (local `*_dev_only` placeholders only)
 - `.gitignore`
 - `.cursor/rules/`
-- this README
+- this README and `docs/screenshots/`
 
 **Do not commit:**
 
