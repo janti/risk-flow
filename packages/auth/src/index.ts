@@ -5,6 +5,7 @@ export {
   isSystemRole,
   listActiveMemberships,
   loadTenantAccess,
+  loadTenantAccessForMembership,
   parseTenantBranding,
   updateUserLocale,
   type AuthenticatedUser,

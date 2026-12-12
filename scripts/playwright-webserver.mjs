@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import net from "node:net";
 import { dirname, join } from "node:path";
@@ -65,7 +66,9 @@ async function ensurePostgres() {
     authMethod: "scram-sha-256",
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
   });
-  await postgres.initialise();
+  if (!existsSync(join(databaseDir, "PG_VERSION"))) {
+    await postgres.initialise();
+  }
   await postgres.start();
   try {
     await postgres.createDatabase("riskflow");

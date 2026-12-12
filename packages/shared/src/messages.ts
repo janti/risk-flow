@@ -111,6 +111,8 @@ export const fi = {
   "error.expired": "Allekirjoitettu osoite on vanhentunut.",
   "error.infected": "Liite ei läpäissyt tarkistusta.",
   "error.pending_scan": "Liite odottaa tarkistusta.",
+  "error.too_many_exports": "Liian monta vientiä on jo jonossa. Odota niiden valmistumista.",
+  "error.not_ready": "Vienti ei ole vielä valmis.",
 
   "accessDenied.title": "Ei oikeutta",
   "accessDenied.description": "Tunnistautuminen onnistui, mutta tällä roolilla ei ole lupaa tähän toimintoon.",
@@ -365,6 +367,12 @@ export const fi = {
   "analytics.open": "Avaa analytiikka",
   "analytics.exportCsv": "Vie CSV",
   "analytics.exportPdf": "Vie PDF",
+  "analytics.exportStatusLabel": "Viennin tila",
+  "analytics.exportQueued": "{format}-vienti on jonossa. Saat ilmoituksen, kun tiedosto on valmis.",
+  "analytics.exportRunning": "{format}-vientiä muodostetaan…",
+  "analytics.exportReady": "{format}-vienti on valmis ({count} riviä).",
+  "analytics.exportFailed": "{format}-vienti epäonnistui. Yritä uudelleen.",
+  "analytics.exportDownload": "Lataa {format}",
   "analytics.loadError": "Koontia ei voitu ladata",
   "analytics.heatmapError": "Heatmapia ei voitu ladata",
   "analytics.audience.manager": "Esimiehen koonti",
@@ -506,6 +514,7 @@ export const fi = {
   "notifications.type.action.completed": "Toimenpide merkitty valmiiksi",
   "notifications.type.treatment.submitted": "Käsittely lähetetty hyväksyttäväksi",
   "notifications.type.action.overdue": "Toimenpide on myöhässä",
+  "notifications.type.export.ready": "Riskivienti on valmis ladattavaksi",
   "notifications.type.unknown": "Ilmoitus",
 } as const;
 
@@ -622,6 +631,8 @@ export const sv: Record<MessageKey, string> = {
   "error.expired": "Den signerade adressen har gått ut.",
   "error.infected": "Bilagan klarade inte kontrollen.",
   "error.pending_scan": "Bilagan väntar på kontroll.",
+  "error.too_many_exports": "För många exporter står redan i kö. Vänta tills de är klara.",
+  "error.not_ready": "Exporten är inte klar ännu.",
 
   "accessDenied.title": "Ingen behörighet",
   "accessDenied.description": "Autentiseringen lyckades, men den här rollen har inte rätt att utföra åtgärden.",
@@ -876,6 +887,12 @@ export const sv: Record<MessageKey, string> = {
   "analytics.open": "Öppna analys",
   "analytics.exportCsv": "Exportera CSV",
   "analytics.exportPdf": "Exportera PDF",
+  "analytics.exportStatusLabel": "Exportstatus",
+  "analytics.exportQueued": "{format}-exporten står i kö. Du får en avisering när filen är klar.",
+  "analytics.exportRunning": "{format}-exporten skapas…",
+  "analytics.exportReady": "{format}-exporten är klar ({count} rader).",
+  "analytics.exportFailed": "{format}-exporten misslyckades. Försök igen.",
+  "analytics.exportDownload": "Ladda ner {format}",
   "analytics.loadError": "Översikten kunde inte läsas in",
   "analytics.heatmapError": "Heatmapen kunde inte läsas in",
   "analytics.audience.manager": "Chefens översikt",
@@ -1017,6 +1034,7 @@ export const sv: Record<MessageKey, string> = {
   "notifications.type.action.completed": "En åtgärd har markerats som klar",
   "notifications.type.treatment.submitted": "En behandling har skickats för godkännande",
   "notifications.type.action.overdue": "En åtgärd är försenad",
+  "notifications.type.export.ready": "Riskexporten är klar att laddas ner",
   "notifications.type.unknown": "Avisering",
 };
 
@@ -1131,6 +1149,8 @@ export const en: Record<MessageKey, string> = {
   "error.expired": "The signed URL has expired.",
   "error.infected": "The attachment did not pass the scan.",
   "error.pending_scan": "The attachment is waiting to be scanned.",
+  "error.too_many_exports": "Too many exports are already queued. Wait for them to finish.",
+  "error.not_ready": "The export is not ready yet.",
 
   "accessDenied.title": "Access denied",
   "accessDenied.description": "Authentication succeeded, but this role is not allowed to perform this action.",
@@ -1385,6 +1405,12 @@ export const en: Record<MessageKey, string> = {
   "analytics.open": "Open analytics",
   "analytics.exportCsv": "Export CSV",
   "analytics.exportPdf": "Export PDF",
+  "analytics.exportStatusLabel": "Export status",
+  "analytics.exportQueued": "The {format} export is queued. You will be notified when the file is ready.",
+  "analytics.exportRunning": "Building the {format} export…",
+  "analytics.exportReady": "The {format} export is ready ({count} rows).",
+  "analytics.exportFailed": "The {format} export failed. Try again.",
+  "analytics.exportDownload": "Download {format}",
   "analytics.loadError": "The dashboard could not be loaded",
   "analytics.heatmapError": "The heatmap could not be loaded",
   "analytics.audience.manager": "Manager dashboard",
@@ -1526,6 +1552,7 @@ export const en: Record<MessageKey, string> = {
   "notifications.type.action.completed": "An action was marked complete",
   "notifications.type.treatment.submitted": "A treatment was submitted for approval",
   "notifications.type.action.overdue": "An action is overdue",
+  "notifications.type.export.ready": "Your risk export is ready to download",
   "notifications.type.unknown": "Notification",
 };
 

@@ -10,7 +10,21 @@ async function riskRegisterEnabled(tx: TenantTransaction): Promise<boolean> {
   return Boolean(row);
 }
 
-export type OutboxProcessResult = "processed" | "skipped" | "disabled";
+export type OutboxProcessResult = "processed" | "skipped" | "disabled" | "retried";
+
+/**
+ * Handler for outbox event types owned by another package (e.g. analytics
+ * exports). It runs outside the outbox transaction and must be idempotent:
+ * "done" marks the event processed, "retry" leaves it for the next drain.
+ */
+export type OutboxHandler = (
+  db: TenantDatabase,
+  tenantId: string,
+  payload: Record<string, unknown>,
+  now: Date,
+) => Promise<"done" | "retry">;
+
+export type OutboxHandlers = Partial<Record<string, OutboxHandler>>;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -100,22 +114,54 @@ export async function processOutboxEvent(
   });
 }
 
+export async function processHandledOutboxEvent(
+  db: TenantDatabase,
+  tenantId: string,
+  eventId: string,
+  handler: OutboxHandler,
+  now = new Date(),
+): Promise<OutboxProcessResult> {
+  const event = await db.withTenant(tenantId, (tx) => tx.outboxEvent.findFirst({ where: { id: eventId } }));
+  if (!event || event.processedAt) {
+    return "skipped";
+  }
+  let outcome: "done" | "retry";
+  try {
+    outcome = await handler(db, tenantId, asRecord(event.payloadJson), now);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[riskflow-worker] outbox ${event.type} ${event.id} failed: ${message}`);
+    outcome = "retry";
+  }
+  if (outcome === "retry") {
+    return "retried";
+  }
+  await db.withTenant(tenantId, (tx) =>
+    tx.outboxEvent.updateMany({ where: { id: eventId, processedAt: null }, data: { processedAt: now } }),
+  );
+  return "processed";
+}
+
 export async function drainOutbox(
   db: TenantDatabase,
   limit = 25,
   now = new Date(),
-): Promise<{ processed: number; skipped: number; disabled: number }> {
+  handlers: OutboxHandlers = {},
+): Promise<{ processed: number; skipped: number; disabled: number; retried: number }> {
   const pending = await db.withWorkerPoll((tx) =>
     tx.outboxEvent.findMany({
       where: { processedAt: null },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: limit,
-      select: { id: true, tenantId: true },
+      select: { id: true, tenantId: true, type: true },
     }),
   );
-  const summary = { processed: 0, skipped: 0, disabled: 0 };
+  const summary = { processed: 0, skipped: 0, disabled: 0, retried: 0 };
   for (const event of pending) {
-    const result = await processOutboxEvent(db, event.tenantId, event.id, now);
+    const handler = handlers[event.type];
+    const result = handler
+      ? await processHandledOutboxEvent(db, event.tenantId, event.id, handler, now)
+      : await processOutboxEvent(db, event.tenantId, event.id, now);
     summary[result] += 1;
   }
   return summary;

@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { config } from "dotenv";
 import { Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
+import { exportOutboxHandlers } from "@riskflow/analytics";
 import { drainOutbox, sendOverdueReminders } from "@riskflow/risk-engine";
 import { getWorkerDatabase } from "./db";
 
@@ -18,8 +19,10 @@ const worker = new Worker(
   queueName,
   async (job) => {
     if (job.name === "drain-outbox") {
-      const summary = await drainOutbox(db);
-      console.info(`[riskflow-worker] outbox processed=${summary.processed} skipped=${summary.skipped} disabled=${summary.disabled}`);
+      const summary = await drainOutbox(db, 25, new Date(), exportOutboxHandlers);
+      console.info(
+        `[riskflow-worker] outbox processed=${summary.processed} skipped=${summary.skipped} disabled=${summary.disabled} retried=${summary.retried}`,
+      );
       return summary;
     }
     if (job.name === "overdue-reminders") {

@@ -2,10 +2,11 @@
 
 import { Button, EmptyState, ErrorState, KpiCard, PageHeader, Skeleton, Spinner, useT } from "@riskflow/ui";
 import type { MessageKey } from "@riskflow/shared";
-import type { AnalyticsOverview } from "@riskflow/analytics";
+import type { AnalyticsOverview, ExportJobRecord } from "@riskflow/analytics";
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "../../lib/api-client";
 import { useApiError } from "../../lib/use-api-error";
 import { RiskMatrix } from "../risks/risk-matrix";
@@ -50,6 +51,10 @@ export function AnalyticsBoard({ tenantSlug, variant, title, description }: Anal
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exportJob, setExportJob] = useState<ExportJobRecord | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportPending, setExportPending] = useState(false);
+  const pollTimer = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,9 +88,62 @@ export function AnalyticsBoard({ tenantSlug, variant, title, description }: Anal
     return `/t/${tenantSlug}/risks?${params.toString()}`;
   };
 
-  const exportQuery = `createdFrom=${applied.from}&createdTo=${applied.to}`;
-  const exportHref = `/api/v1/tenants/${tenantSlug}/exports/risks.csv?${exportQuery}`;
-  const exportPdfHref = `/api/v1/tenants/${tenantSlug}/exports/risks.pdf?${exportQuery}`;
+  const stopPolling = useCallback(() => {
+    if (pollTimer.current !== null) {
+      window.clearTimeout(pollTimer.current);
+      pollTimer.current = null;
+    }
+  }, []);
+
+  useEffect(() => stopPolling, [stopPolling]);
+
+  const pollExport = useCallback(
+    (jobId: string, attempt = 0) => {
+      stopPolling();
+      // Back off from 1.5 s to 10 s; give up quietly after ~10 minutes (the notification still arrives).
+      const delay = Math.min(10_000, 1_500 * 2 ** Math.min(attempt, 3));
+      pollTimer.current = window.setTimeout(async () => {
+        const result = await apiRequest<{ export: ExportJobRecord }>(`/api/v1/tenants/${tenantSlug}/exports/${jobId}`);
+        if (!result.ok) {
+          setExportError(apiError(result));
+          return;
+        }
+        setExportJob(result.data.export);
+        const status = result.data.export.status;
+        if ((status === "queued" || status === "running") && attempt < 80) {
+          pollExport(jobId, attempt + 1);
+        }
+      }, delay);
+    },
+    [apiError, stopPolling, tenantSlug],
+  );
+
+  async function requestExport(format: "csv" | "pdf") {
+    setExportPending(true);
+    setExportError(null);
+    const result = await apiRequest<{ export: ExportJobRecord }>(`/api/v1/tenants/${tenantSlug}/exports`, {
+      method: "POST",
+      body: JSON.stringify({ format, query: { createdFrom: applied.from, createdTo: applied.to } }),
+    });
+    setExportPending(false);
+    if (!result.ok) {
+      setExportError(apiError(result));
+      return;
+    }
+    setExportJob(result.data.export);
+    pollExport(result.data.export.id);
+  }
+
+  const exportFormatLabel = exportJob ? exportJob.format.toUpperCase() : "";
+  const exportStatusText = exportJob
+    ? exportJob.status === "queued"
+      ? t("analytics.exportQueued", { format: exportFormatLabel })
+      : exportJob.status === "running"
+        ? t("analytics.exportRunning", { format: exportFormatLabel })
+        : exportJob.status === "ready"
+          ? t("analytics.exportReady", { format: exportFormatLabel, count: exportJob.rowCount ?? 0 })
+          : t("analytics.exportFailed", { format: exportFormatLabel })
+    : null;
   const maxTrend = Math.max(1, ...(overview?.monthlyTrends.map((item) => Math.max(item.created, item.assessed)) ?? [1]));
 
   return (
@@ -95,17 +153,49 @@ export function AnalyticsBoard({ tenantSlug, variant, title, description }: Anal
         description={summary}
         actions={
           variant === "full" ? (
-            <div className="flex gap-2">
-              <Button asChild variant="outline">
-                <a href={exportHref} data-testid="export-risks">
+            <div className="flex flex-col items-end gap-2">
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={exportPending}
+                  onClick={() => void requestExport("csv")}
+                  data-testid="export-risks"
+                >
                   {t("analytics.exportCsv")}
-                </a>
-              </Button>
-              <Button asChild variant="outline">
-                <a href={exportPdfHref} data-testid="export-risks-pdf">
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={exportPending}
+                  onClick={() => void requestExport("pdf")}
+                  data-testid="export-risks-pdf"
+                >
                   {t("analytics.exportPdf")}
-                </a>
-              </Button>
+                </Button>
+              </div>
+              <div
+                role="status"
+                aria-live="polite"
+                aria-label={t("analytics.exportStatusLabel")}
+                className="flex items-center gap-2 text-sm text-muted-foreground"
+                data-testid="export-status"
+                data-export-status={exportJob?.status ?? ""}
+              >
+                {exportPending || exportJob?.status === "queued" || exportJob?.status === "running" ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                ) : null}
+                {exportError ? <span className="text-destructive">{exportError}</span> : exportStatusText}
+                {exportJob?.downloadable ? (
+                  <a
+                    href={`/api/v1/tenants/${tenantSlug}/exports/${exportJob.id}/content`}
+                    className="font-medium text-foreground underline underline-offset-4"
+                    data-testid="export-download"
+                  >
+                    {t("analytics.exportDownload", { format: exportFormatLabel })}
+                  </a>
+                ) : null}
+              </div>
             </div>
           ) : (
             <Button asChild variant="outline">

@@ -3,8 +3,7 @@ import { oidcAuthSubject } from "@riskflow/database";
 import { startTestDatabase, type TestDatabase } from "@riskflow/database/testing";
 import { listActions, listRisks } from "@riskflow/risk-engine";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { exportRisksCsv } from "./export";
-import { exportRisksPdf } from "./pdf";
+import { exportRisksCsv, exportRisksPdf } from "./export";
 import { getAnalyticsOverview } from "./overview";
 import { defaultAnalyticsWindow } from "./window";
 

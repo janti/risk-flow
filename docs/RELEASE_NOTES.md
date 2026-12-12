@@ -1,5 +1,14 @@
 # Release notes
 
+## Sprint 13 — accessibility scan and asynchronous exports
+
+- Automated WCAG 2.2 AA scan with `@axe-core/playwright` (`tests/e2e/axe.spec.ts`, `pnpm test:a11y`) runs in the CI Playwright job. 0 violations on the scanned pages.
+- CSV/PDF risk exports run in the worker: `POST /exports` returns 202, the UI follows the job status and shows a download link, and the requester gets an `export.ready` notification. Files expire after 24 hours.
+- **Breaking:** `GET /exports/risks.csv` and `GET /exports/risks.pdf` are removed.
+- New table `export_jobs` (FORCE RLS). Migration `20261212100000_sprint_13_export_jobs`.
+- The `.gitignore` rules for `backups/` and `exports/` are anchored to the repository root. Before, they also ignored `apps/web/app/api/v1/tenants/[tenantSlug]/exports/`.
+- `scripts/playwright-webserver.mjs` reuses an existing e2e database directory instead of failing on `initdb`.
+
 ## Sprint 12 — pilot-ready MVP
 
 - Staging/production split via `APP_ENV` and secret validation.

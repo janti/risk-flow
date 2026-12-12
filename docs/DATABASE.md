@@ -8,7 +8,7 @@ Every tenant-scoped table has `tenant_id UUID NOT NULL`, `created_at`, and `upda
 
 ## Tables (plan)
 
-`tenants`, `users`, `memberships`, `org_units`, `org_unit_memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `module_catalog`, `tenant_entitlements`, `tenant_modules`, `risk_categories`, `risks`, `risk_assessments`, `scoring_models`, `risk_treatments`, `actions`, `approvals`, `form_definitions`, `form_versions`, `workflow_definitions`, `workflow_versions`, `workflow_instances`, `dashboard_definitions`, `attachments`, `notifications`, `audit_events`, `outbox_events`.
+`tenants`, `users`, `memberships`, `org_units`, `org_unit_memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `module_catalog`, `tenant_entitlements`, `tenant_modules`, `risk_categories`, `risks`, `risk_assessments`, `scoring_models`, `risk_treatments`, `actions`, `approvals`, `form_definitions`, `form_versions`, `workflow_definitions`, `workflow_versions`, `workflow_instances`, `dashboard_definitions`, `attachments`, `notifications`, `audit_events`, `outbox_events`, `export_jobs`.
 
 Exact columns and constraints are in `docs/RISKFLOW_CURSOR_IMPLEMENTATION.md`.
 
@@ -83,3 +83,5 @@ Sprint 10 adds `attachments` and `notifications` (FORCE RLS, no DELETE). `attach
 Sprint 11 adds list and search indexes: `risks (tenant_id, created_at, id)`, org-unit/owner/category, assessment type+time, and `pg_trgm` + `btree_gin` GIN indexes `(tenant_id, title)` / `(tenant_id, code)` for ILIKE search. RLS does not change.
 
 Sprint 12 does not change the schema. Backup is an owner-role logical snapshot (`pnpm ops:backup`) and the restore drill restores a canary row from the dump (`pnpm ops:restore-drill`). Production should use native `pg_dump -Fc` when `PGBIN` is available. `audit_events` purge requires temporarily disabling the trigger as owner (`pnpm ops:audit-retention`). Tenant offboarding sets `tenants.status='offboarded'` and revokes memberships; rows are not deleted.
+
+Sprint 13 adds `export_jobs` (FORCE RLS, no DELETE). The requester is a composite FK to `memberships(tenant_id, id)`. `object_key` is server-generated and a CHECK constraint keeps it under `tenants/{tenant_id}/`. Jobs are processed from the `export.requested` outbox event; the claim is a compare-and-set on `(status, attempts)`, so a retried event does not build the file twice. The dev seed closes leftover queued jobs of the seeded tenants (`error_code = 'seed_reset'`).

@@ -41,6 +41,7 @@ model Tenant {
   tenantModules      TenantModule[]
   attachments        Attachment[]
   notifications      Notification[]
+  exportJobs         ExportJob[]
 
   @@map("tenants")
 }
@@ -104,6 +105,7 @@ model Membership {
   invitationsSent      Invitation[]     @relation("InvitationInviter")
   uploadedAttachments  Attachment[]     @relation("AttachmentUploader")
   notifications        Notification[]
+  exportJobs           ExportJob[]      @relation("ExportRequester")
 
   @@unique([tenantId, userId], map: "memberships_tenant_user_key")
   @@unique([tenantId, id], map: "memberships_tenant_id_key")
@@ -547,4 +549,30 @@ model Invitation {
   @@unique([tenantId, id], map: "invitations_tenant_id_key")
   @@index([tenantId], map: "invitations_tenant_idx")
   @@map("invitations")
+}
+
+model ExportJob {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String    @map("tenant_id") @db.Uuid
+  requestedByMembershipId String    @map("requested_by_membership_id") @db.Uuid
+  kind                    String    @default("risks")
+  format                  String
+  queryJson               Json      @map("query_json")
+  status                  String    @default("queued")
+  attempts                Int       @default(0)
+  objectKey               String?   @map("object_key")
+  rowCount                Int?      @map("row_count")
+  byteSize                Int?      @map("byte_size")
+  errorCode               String?   @map("error_code")
+  completedAt             DateTime? @map("completed_at") @db.Timestamptz(6)
+  expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  requestedBy Membership @relation("ExportRequester", fields: [tenantId, requestedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id], map: "export_jobs_tenant_id_key")
+  @@index([tenantId, requestedByMembershipId, createdAt], map: "export_jobs_requester_idx")
+  @@map("export_jobs")
 }
