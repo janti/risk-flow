@@ -64,6 +64,6 @@ Overview selects only KPI/heatmap fields (`id, status, categoryId, createdAt, ca
 ## Open limits
 
 - Heatmap needs the latest assessments per risk; at very large tenants (&gt;50k risks) this must be split.
-- CSV/PDF export pages in 100-row batches but is still synchronous HTTP.
+- CSV/PDF export pages in 100-row batches inside the worker (Sprint 13); the HTTP request only queues the job. The file is still built in memory, so very large tenants need streaming to object storage.
 - Redis 5.0 is local; BullMQ recommends 6.2+.
 - There is no browser RUM beyond Server-Timing (intentional: no Sentry/OTel).

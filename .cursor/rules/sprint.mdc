@@ -3,7 +3,7 @@ description: RiskFlow sprint boundaries
 alwaysApply: true
 ---
 
-Implement only the current sprint. The current sprint is Sprint 12.
+Implement only the current sprint. The current sprint is Sprint 13 (post-MVP hardening: axe accessibility scan in CI, asynchronous exports via the worker).
 
 Do not implement fake login, mock sessions, OpenTelemetry/Sentry, a visual dashboard builder, or a visual workflow canvas. Never expose an unrestricted Prisma client from route handlers. Tenant context uses SET LOCAL / set_config(..., true) inside a transaction. Identity does not imply tenant access. Module enablement is enforced in API and service layers, not only navigation. Entitlements are platform-controlled; tenant admins cannot grant themselves modules. Disabling a module preserves records.
 

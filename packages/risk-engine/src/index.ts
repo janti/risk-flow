@@ -104,6 +104,8 @@ export {
   type UploadIntentInput,
 } from "./attachments";
 
+export { writeAudit, writeOutbox } from "./outbox";
+
 export {
   auditListQuerySchema,
   listAuditEvents,
@@ -116,8 +118,11 @@ export {
 
 export {
   drainOutbox,
+  processHandledOutboxEvent,
   processOutboxEvent,
   sendOverdueReminders,
+  type OutboxHandler,
+  type OutboxHandlers,
   type OutboxProcessResult,
 } from "./jobs";
 
@@ -137,7 +142,9 @@ export {
   ALLOWED_ATTACHMENT_MIME,
   MAX_ATTACHMENT_BYTES,
   objectKey,
+  getObject,
   objectKeyBelongsToTenant,
+  putObject,
   signObjectAccess,
   verifyObjectAccess,
 } from "./storage";

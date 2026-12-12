@@ -471,6 +471,19 @@ export async function seedDatabase(connectionString: string): Promise<void> {
         { accountId: "globex-risk-manager", role: "risk-manager" },
       ],
     });
+
+    // Local runs without a worker (e.g. Playwright) leave export jobs queued; a re-seed
+    // closes them so the per-member queue limit starts fresh. Seed data is local-only.
+    for (const slug of ["acme", "globex"]) {
+      const tenant = await prisma.tenant.findUniqueOrThrow({ where: { slug } });
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.id}, true)`;
+        await tx.exportJob.updateMany({
+          where: { tenantId: tenant.id, status: { in: ["queued", "running"] } },
+          data: { status: "failed", errorCode: "seed_reset", completedAt: new Date() },
+        });
+      });
+    }
   } finally {
     await prisma.$disconnect();
   }

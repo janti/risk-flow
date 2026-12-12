@@ -21,7 +21,7 @@ Check order: membership, permission, org unit, ownership, record visibility. Def
 
 Sprint 06: `risk:approve` does not allow approving one's own treatment when the tenant `settings_json.separationOfDuties` flag is on. Action visibility follows the risk's org-unit scope.
 
-Sprint 07: dashboard aggregates and CSV export use the same membership, permission, and org-unit predicates as list queries. Chart totals are reconciled to authorised rows in tests. CSV cells are neutralized against formula injection.
+Sprint 07: dashboard aggregates and CSV export use the same membership, permission, and org-unit predicates as list queries. Chart totals are reconciled to authorised rows in tests. CSV cells are neutralized against formula injection. Sprint 13: exports run in the worker, which re-derives the requester's access from the job row before reading data; only the requester can read the job or download the file, and download links expire after 24 hours.
 
 Sprint 08: form management requires `form:manage`. Conditional rules are AST, not executable code. Published `form_versions` rows are immutable. Another tenant's form is neither visible nor usable.
 

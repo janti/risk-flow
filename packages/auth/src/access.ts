@@ -149,46 +149,92 @@ export async function loadTenantAccess(
     if (!membership) {
       return null;
     }
-
-    const membershipRoles = await tx.membershipRole.findMany({
-      where: { membershipId: membership.id },
-      include: { role: { include: { rolePermissions: true } } },
-    });
-    const roleKeys = [...new Set(membershipRoles.map((item) => item.role.key))];
-    const permissionKeys = [
-      ...new Set(membershipRoles.flatMap((item) => item.role.rolePermissions.map((row) => row.permissionKey))),
-    ] as PermissionKey[];
-
-    const scopedUnitIds = membershipRoles
-      .map((item) => item.orgUnitId)
-      .filter((value): value is string => Boolean(value));
-    const hasUnscopedGrant = membershipRoles.some((item) => item.orgUnitId === null);
-    const units = await tx.orgUnit.findMany({ select: { id: true, parentId: true } });
-    const orgUnitScope = hasUnscopedGrant || scopedUnitIds.length === 0
-      ? ("tenant" as const)
-      : expandOrgUnitScope(units, scopedUnitIds);
-    const enabledModules = (
-      await tx.tenantModule.findMany({ where: { enabled: true }, select: { moduleKey: true } })
-    ).map((row) => row.moduleKey);
-
-    return {
-      user,
-      tenant: {
-        id: tenant.id,
-        slug: tenant.slug,
-        name: tenant.name,
-        status: tenant.status,
-        locale: tenant.locale,
-        timezone: tenant.timezone,
-        branding: parseTenantBranding(tenant.settingsJson),
-      },
-      membership: { id: membership.id, status: "active" },
-      roleKeys,
-      permissionKeys,
-      orgUnitScope,
-      enabledModules,
-    };
+    return buildTenantAccess(tx, tenant, user, membership.id);
   });
+}
+
+/**
+ * Worker-side access reload: re-derives the requester's current roles, scope
+ * and modules inside the tenant context taken from the job row. A membership
+ * that has since been deactivated yields null.
+ */
+export async function loadTenantAccessForMembership(
+  db: TenantDatabase,
+  input: { tenantId: string; membershipId: string },
+): Promise<TenantAccess | null> {
+  const tenant = await db.withoutTenantContext((tx) => tx.tenant.findUnique({ where: { id: input.tenantId } }));
+  if (!tenant || tenant.status !== "active") {
+    return null;
+  }
+  return db.withTenant(tenant.id, async (tx) => {
+    const membership = await tx.membership.findFirst({
+      where: { id: input.membershipId, status: "active" },
+    });
+    if (!membership) {
+      return null;
+    }
+    const user = await tx.user.findUnique({ where: { id: membership.userId } });
+    if (!user) {
+      return null;
+    }
+    return buildTenantAccess(tx, tenant, mapAuthenticatedUser(user), membership.id);
+  });
+}
+
+type TenantRow = {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  locale: string;
+  timezone: string;
+  settingsJson: unknown;
+};
+
+async function buildTenantAccess(
+  tx: TenantTransaction,
+  tenant: TenantRow,
+  user: AuthenticatedUser,
+  membershipId: string,
+): Promise<TenantAccess> {
+  const membershipRoles = await tx.membershipRole.findMany({
+    where: { membershipId },
+    include: { role: { include: { rolePermissions: true } } },
+  });
+  const roleKeys = [...new Set(membershipRoles.map((item) => item.role.key))];
+  const permissionKeys = [
+    ...new Set(membershipRoles.flatMap((item) => item.role.rolePermissions.map((row) => row.permissionKey))),
+  ] as PermissionKey[];
+
+  const scopedUnitIds = membershipRoles
+    .map((item) => item.orgUnitId)
+    .filter((value): value is string => Boolean(value));
+  const hasUnscopedGrant = membershipRoles.some((item) => item.orgUnitId === null);
+  const units = await tx.orgUnit.findMany({ select: { id: true, parentId: true } });
+  const orgUnitScope = hasUnscopedGrant || scopedUnitIds.length === 0
+    ? ("tenant" as const)
+    : expandOrgUnitScope(units, scopedUnitIds);
+  const enabledModules = (
+    await tx.tenantModule.findMany({ where: { enabled: true }, select: { moduleKey: true } })
+  ).map((row) => row.moduleKey);
+
+  return {
+    user,
+    tenant: {
+      id: tenant.id,
+      slug: tenant.slug,
+      name: tenant.name,
+      status: tenant.status,
+      locale: tenant.locale,
+      timezone: tenant.timezone,
+      branding: parseTenantBranding(tenant.settingsJson),
+    },
+    membership: { id: membershipId, status: "active" },
+    roleKeys,
+    permissionKeys,
+    orgUnitScope,
+    enabledModules,
+  };
 }
 
 export function hasEnabledModule(access: { enabledModules: readonly string[] }, key: string): boolean {

@@ -29,6 +29,10 @@ function typeKey(type: string): MessageKey {
 }
 
 function riskHref(tenantSlug: string, payload: Record<string, unknown>): string | null {
+  const exportJobId = typeof payload.exportJobId === "string" ? payload.exportJobId : null;
+  if (exportJobId) {
+    return `/api/v1/tenants/${tenantSlug}/exports/${exportJobId}/content`;
+  }
   const riskId = typeof payload.riskId === "string" ? payload.riskId : null;
   return riskId ? `/t/${tenantSlug}/risks/${riskId}` : null;
 }
@@ -123,9 +127,16 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
                 <div className="mt-2 flex gap-2">
                   {href ? (
                     <Button asChild size="sm" variant="outline">
-                      <Link href={href} onClick={() => void markRead(item)}>
-                        {t("notifications.open")}
-                      </Link>
+                      {href.startsWith("/api/") ? (
+                        // File download: a plain anchor, not client-side navigation.
+                        <a href={href} onClick={() => void markRead(item)}>
+                          {t("notifications.open")}
+                        </a>
+                      ) : (
+                        <Link href={href} onClick={() => void markRead(item)}>
+                          {t("notifications.open")}
+                        </Link>
+                      )}
                     </Button>
                   ) : null}
                   {item.readAt ? null : (

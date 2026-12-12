@@ -24,7 +24,7 @@ jobs:
       - run: pnpm test
 
   e2e:
-    name: Playwright
+    name: Playwright (e2e + axe WCAG 2.2 AA)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

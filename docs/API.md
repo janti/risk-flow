@@ -35,8 +35,9 @@ Sprint 03 implements identity and membership routes. Sprint 04 adds the risk reg
 | GET/PUT | /tenants/:slug/attachments/:id/content | risk:read / risk:update + signed query |
 | GET | /tenants/:slug/notifications | member |
 | PATCH | /tenants/:slug/notifications/:id | member |
-| GET | /tenants/:slug/exports/risks.csv | risk:read |
-| GET | /tenants/:slug/exports/risks.pdf | risk:read |
+| GET/POST | /tenants/:slug/exports | risk:read (own jobs) |
+| GET | /tenants/:slug/exports/:id | risk:read (requester only) |
+| GET | /tenants/:slug/exports/:id/content | risk:read (requester only) |
 
 List query: `cursor`, `limit` (default 25, max 100), `status`, `categoryId`, `orgUnitId`, `ownerId`, `q`, `sort`. Keyset pagination. Tenant slug comes from the route, not the body.
 
@@ -80,7 +81,7 @@ Writes emit `audit_events` and `outbox_events` in the same transaction. The work
 
 - `GET /tenants/:slug/analytics/overview` — `analytics:read`. Authorised KPIs, heatmap, categories, monthly trends, and overdue actions. Query `from`, `to` (ISO date, default 12 months) and `assessmentType`.
 - `GET /tenants/:slug/analytics/heatmap` — `analytics:read`, current authorised matrix without time filter (Sprint 05).
-- `GET /tenants/:slug/exports/risks.csv` — `risk:read`, same org-unit and filter logic as the risk list. Formulas (`=`, `+`, `-`, `@`) are neutralized.
+- CSV export — `risk:read`, same org-unit and filter logic as the risk list. Formulas (`=`, `+`, `-`, `@`) are neutralized. Asynchronous since Sprint 13 (see below).
 - The risk list accepts `createdFrom` and `createdTo` for dashboard drill-down.
 
 Aggregates use the same `visibleOrgUnitFilter` predicate as list queries. A visual dashboard builder is not in MVP.
@@ -118,7 +119,7 @@ A disabled `risk-register` returns `403 module_disabled` on risk, form, and anal
 - `GET /tenants/:slug/notifications` — member inbox, `unreadCount`, keyset pagination.
 - `PATCH /tenants/:slug/notifications/:id` — mark read. Another member's row → 404.
 - `GET /tenants/:slug/audit-events` — `audit:read`, immutable list, `meta.nextCursor`.
-- `GET /tenants/:slug/exports/risks.pdf` — same scope as CSV.
+- PDF summary — same scope as CSV. Asynchronous since Sprint 13.
 
 The worker (`DATABASE_URL_WORKER`) drains the outbox and sends overdue reminders. `dedupeKey` prevents duplicates on retry. A disabled module marks the event processed without side effects.
 
@@ -129,3 +130,14 @@ The worker (`DATABASE_URL_WORKER`) drains the outbox and sends overdue reminders
 ## Sprint 12
 
 Mutations (`POST`/`PUT`/`PATCH`/`DELETE`) on `/api/v1` return `429 rate_limited` and `Retry-After` when the per-IP limit is exceeded. Login uses a separate limit. No new business endpoints.
+
+## Sprint 13 — asynchronous exports
+
+The synchronous `GET /exports/risks.csv` and `GET /exports/risks.pdf` routes are removed. Exports are jobs built by the worker:
+
+- `POST /tenants/:slug/exports` — `risk:read`. Body `{ "format": "csv" | "pdf", "query": { ...risk list filters without cursor/limit } }` (strict: unknown keys → 400). Returns **202** with `data.export` (`status: "queued"`) and a `Location` header. At most 3 queued/running jobs per member → **429** `too_many_exports`. Writes an `export.requested` audit event and outbox row in the same transaction.
+- `GET /tenants/:slug/exports` — the caller's 10 most recent jobs.
+- `GET /tenants/:slug/exports/:id` — job status (`queued`, `running`, `ready`, `failed`), `rowCount`, `errorCode`, `expiresAt`, `downloadable`. Another member's or another tenant's job → 404.
+- `GET /tenants/:slug/exports/:id/content` — the file (`Cache-Control: private, no-store`). Not ready → 409 `not_ready`; past `expiresAt` (24 h) → 410 `expired`.
+
+The worker re-loads the requester's roles, org-unit scope and modules when it runs the job, so a revoked role or disabled module stops the export (`errorCode` `forbidden`, `module_disabled`, `requester_inactive`). Storage failures retry up to 3 attempts, then `generation_failed`. On success the requester gets an `export.ready` notification.

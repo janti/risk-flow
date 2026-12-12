@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@riskflow/analytics": "workspace:*",
     "@riskflow/database": "workspace:*",
     "@riskflow/risk-engine": "workspace:*",
     "@riskflow/shared": "workspace:*",

@@ -53,7 +53,7 @@ test("manager dashboard totals match permitted records and drill down to filtere
   await expect(page.getByTestId("risk-row-R-001")).toHaveCount(0);
 });
 
-test("risk manager analytics heatmap drilldown and csv stay tenant-scoped", async ({ page, browser }) => {
+test("risk manager analytics heatmap drilldown and export jobs stay tenant-scoped", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await loginToTenant(page, "acme-risk-manager", "acme");
   await page.goto("/t/acme/analytics");
@@ -64,19 +64,32 @@ test("risk manager analytics heatmap drilldown and csv stay tenant-scoped", asyn
   await expect(page).toHaveURL(/impact=4/);
   await expect(page.getByTestId("risk-row-COMP-001")).toBeVisible();
 
-  const csv = await page.request.get("/api/v1/tenants/acme/exports/risks.csv");
-  expect(csv.status()).toBe(200);
-  expect(csv.headers()["content-type"]).toContain("text/csv");
-  const csvText = await csv.text();
-  expect(csvText).toContain("Single-source supplier outage");
-  expect(csvText).toContain("OPS-001");
+  // Exports are asynchronous: the API queues a job and the worker builds the file.
+  await page.goto("/t/acme/analytics");
+  await expect(page.getByTestId("analytics-dashboard")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("export-risks").click();
+  await expect(page.getByTestId("export-status")).toHaveAttribute("data-export-status", /queued|running|ready/);
+  const created = await page.request.post("/api/v1/tenants/acme/exports", {
+    data: { format: "csv", query: { sort: "code" } },
+  });
+  expect(created.status()).toBe(202);
+  const createdBody = (await created.json()) as { data: { export: { id: string; status: string } } };
+  const exportId = createdBody.data.export.id;
+  expect(createdBody.data.export.status).toBe("queued");
+  const status = await page.request.get(`/api/v1/tenants/acme/exports/${exportId}`);
+  expect(status.status()).toBe(200);
+  const invalid = await page.request.post("/api/v1/tenants/acme/exports", {
+    data: { format: "csv", objectKey: "tenants/other/x.csv" },
+  });
+  expect(invalid.status()).toBe(400);
 
   const globexPage = await browser.newPage();
   await loginWithOidc(globexPage, "globex-admin", "/tenants");
   const denied = await globexPage.request.get("/api/v1/tenants/acme/analytics/overview");
   expect(denied.status()).toBe(404);
-  const globexCsv = await globexPage.request.get("/api/v1/tenants/globex/exports/risks.csv");
-  expect(globexCsv.status()).toBe(200);
-  expect(await globexCsv.text()).not.toContain("Single-source supplier outage");
+  const crossTenantJob = await globexPage.request.get(`/api/v1/tenants/globex/exports/${exportId}`);
+  expect(crossTenantJob.status()).toBe(404);
+  const crossTenantContent = await globexPage.request.get(`/api/v1/tenants/globex/exports/${exportId}/content`);
+  expect(crossTenantContent.status()).toBe(404);
   await globexPage.close();
 });
